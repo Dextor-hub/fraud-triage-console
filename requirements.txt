@@ -1,0 +1,17 @@
+xgboost
+duckdb
+pandas
+numpy
+pyarrow
+scikit-learn
+fastapi
+uvicorn
+httpx
+requests
+streamlit
+plotly
+sqlglot
+pytest
+pyyaml
+# optional, only for scripts/screenshots.py
+# playwright

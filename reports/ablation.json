@@ -1,0 +1,22 @@
+{
+  "all features": {
+    "pr_auc": 0.963,
+    "precision@100": 1.0,
+    "recall@500": 0.995
+  },
+  "no mule-chain features": {
+    "pr_auc": 0.848,
+    "precision@100": 0.89,
+    "recall@500": 0.984
+  },
+  "no PaySim balance quirks": {
+    "pr_auc": 0.955,
+    "precision@100": 1.0,
+    "recall@500": 0.995
+  },
+  "no history features at all": {
+    "pr_auc": 0.854,
+    "precision@100": 0.91,
+    "recall@500": 0.984
+  }
+}

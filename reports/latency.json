@@ -1,0 +1,9 @@
+{
+  "n": 500,
+  "p50_ms": 30.02,
+  "p95_ms": 32.3,
+  "mean_ms": 28.91,
+  "server_p50_ms": 25.37,
+  "server_p95_ms": 27.33,
+  "note": "client-side round trip over localhost, single thread, CPU-only i3 laptop"
+}

@@ -1,0 +1,19 @@
+{
+  "features": [
+    "is_transfer",
+    "is_cash_out",
+    "log_amount",
+    "log_old_balance_orig",
+    "amount_to_balance",
+    "drains_account",
+    "orig_balance_gap",
+    "dest_balance_gap",
+    "dest_zero_balances",
+    "hour_of_day",
+    "orig_txn_count_24h",
+    "dest_inbound_count_24h",
+    "log_orig_inbound_transfer_3h",
+    "cashout_matches_inbound"
+  ],
+  "best_iteration": 59
+}
