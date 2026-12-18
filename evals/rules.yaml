@@ -1,0 +1,145 @@
+# Offline rules for "ask the queue". Each intent is SQL I wrote by hand; the
+# translator only fills in slots (type, account, day, top-N, score cut-off).
+entities:
+  txn_type:
+    values: [TRANSFER, CASH_OUT, PAYMENT, CASH_IN, DEBIT]
+    synonyms:
+      transfers: TRANSFER
+      cash out: CASH_OUT
+      cash outs: CASH_OUT
+      cashout: CASH_OUT
+      cashouts: CASH_OUT
+      withdrawals: CASH_OUT
+      payments: PAYMENT
+  account:
+    pattern: '\b([cCmM]\d{9})\b'
+    upper: true
+  day:
+    pattern: '\bday\s+(\d{1,2})\b'
+  n:
+    pattern: '\b(?:top|first|highest|biggest|largest|last)\s+(\d{1,3})\b'
+    default: 10
+  min_score:
+    pattern: '\b(?:above|over|at least|>=?)\s*(0?\.\d+|1\.0)\b'
+    default: 0.9
+
+intents:
+  - name: count_alerts
+    match: [[how many, number of, count], [alert*]]
+    exclude: [confirmed, real fraud, actual fraud, night, drain*, empt*, score, above, over,
+              per day, by day, each day, per hour, by hour, per type, by type, each type]
+    filters: {txn_type: "type = '{txn_type}'", day: "day = {day}"}
+    sql: SELECT COUNT(*) AS alerts FROM alerts WHERE 1=1 {and_filters}
+
+  - name: count_alerts_above_score
+    match: [[how many, number of, count], [alert*], [score, above, over, at least]]
+    requires: [min_score]
+    filters: {txn_type: "type = '{txn_type}'"}
+    sql: SELECT COUNT(*) AS alerts FROM alerts WHERE score >= {min_score} {and_filters}
+
+  - name: top_alerts
+    match: [[top, highest, riskiest, worst], [alert*]]
+    exclude: [amount, biggest, largest, account*, reason*, hit rate, share, percent*, false positive*]
+    filters: {txn_type: "type = '{txn_type}'", day: "day = {day}"}
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts {where_filters}
+      ORDER BY score DESC, alert_rank LIMIT {n}
+
+  - name: biggest_amounts
+    match: [[biggest, largest, highest amount, most money], [alert*, transaction*, transfer*, cash*, payment*]]
+    filters: {txn_type: "type = '{txn_type}'", day: "day = {day}"}
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts {where_filters}
+      ORDER BY amount DESC LIMIT {n}
+
+  - name: total_amount
+    match: [[total, sum, how much money, how much], [amount, money, value, flagged]]
+    filters: {txn_type: "type = '{txn_type}'", day: "day = {day}"}
+    sql: SELECT SUM(amount) AS total_amount FROM alerts WHERE 1=1 {and_filters}
+
+  - name: alerts_by_type
+    match: [[by type, per type, each type, every type, type breakdown, split by type]]
+    exclude: [transaction*, average, avg, mean]
+    sql: SELECT type, COUNT(*) AS alerts FROM alerts GROUP BY type ORDER BY alerts DESC
+
+  - name: alerts_by_day
+    match: [[by day, per day, each day, daily, every day]]
+    sql: SELECT day, COUNT(*) AS alerts FROM alerts GROUP BY day ORDER BY day
+
+  - name: alerts_by_hour
+    match: [[by hour, per hour, each hour, hour of day, hourly]]
+    sql: SELECT hour, COUNT(*) AS alerts FROM alerts GROUP BY hour ORDER BY hour
+
+  - name: hit_rate_top_n
+    match: [[hit rate, share, percent*, fraction, precision, proportion], [top]]
+    sql: >
+      SELECT AVG(CASE WHEN confirmed_fraud THEN 1.0 ELSE 0.0 END) AS hit_rate
+      FROM alerts WHERE alert_rank <= {n}
+
+  - name: count_confirmed
+    match: [[how many, number of, count], [confirmed, real fraud, actual fraud, truly fraud, turned out]]
+    filters: {txn_type: "type = '{txn_type}'", day: "day = {day}"}
+    sql: SELECT COUNT(*) AS confirmed FROM alerts WHERE confirmed_fraud {and_filters}
+
+  - name: false_positives
+    match: [[false positive*, false alarm*, not fraud, weren t fraud, legit, genuine]]
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts
+      WHERE NOT confirmed_fraud ORDER BY score DESC LIMIT {n}
+
+  - name: top_receivers
+    match: [[receiv*, destination*, mule*, payee*], [most, top, repeat*, more than once]]
+    exclude: [money, amount]
+    sql: >
+      SELECT name_dest, COUNT(*) AS alerts, SUM(amount) AS total_amount FROM alerts
+      WHERE type = 'TRANSFER' GROUP BY name_dest
+      ORDER BY alerts DESC, total_amount DESC, name_dest LIMIT {n}
+
+  - name: account_alerts
+    match: [[alert*, flag*]]
+    requires: [account]
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, name_orig, name_dest, score FROM alerts
+      WHERE name_orig = '{account}' OR name_dest = '{account}' ORDER BY alert_rank
+
+  - name: account_history
+    match: [[history, transactions, activity, everything, all txn*]]
+    requires: [account]
+    sql: >
+      SELECT txn_id, step, type, amount, nameOrig, nameDest, isFraud FROM transactions
+      WHERE nameOrig = '{account}' OR nameDest = '{account}' ORDER BY step, txn_id
+
+  - name: common_reasons
+    match: [[reason*, why], [common, most, often, frequent, top]]
+    sql: >
+      SELECT reason_code_1, COUNT(*) AS alerts FROM alerts
+      GROUP BY reason_code_1 ORDER BY alerts DESC
+
+  - name: drained_accounts
+    match: [[drain*, empt*, whole balance, zero balance, wiped]]
+    filters: {txn_type: "type = '{txn_type}'"}
+    sql: >
+      SELECT COUNT(*) AS alerts FROM alerts
+      WHERE old_balance_orig > 0 AND new_balance_orig = 0 {and_filters}
+
+  - name: avg_score_by_type
+    match: [[average, avg, mean], [score]]
+    sql: SELECT type, AVG(score) AS avg_score FROM alerts GROUP BY type ORDER BY avg_score DESC
+
+  - name: night_alerts
+    match: [[night, midnight, early morning, after dark]]
+    sql: SELECT COUNT(*) AS alerts FROM alerts WHERE hour < 6
+
+  - name: txn_counts_by_type
+    match: [[how many, count, number of, volume], [transaction*], [type, each, kind]]
+    sql: SELECT type, COUNT(*) AS txns FROM transactions GROUP BY type ORDER BY txns DESC
+
+  - name: old_rule_flags
+    match: [[isflaggedfraud, old rule, existing rule, old system, legacy rule]]
+    sql: >
+      SELECT COUNT(*) AS flagged, SUM(isFraud) AS were_fraud FROM transactions
+      WHERE isFlaggedFraud = 1
+
+  - name: fraud_rate
+    match: [[fraud rate, how much fraud, share of fraud, percent* fraud, fraud percent*]]
+    sql: SELECT AVG(isFraud) AS fraud_rate, SUM(isFraud) AS fraud_txns, COUNT(*) AS txns FROM transactions

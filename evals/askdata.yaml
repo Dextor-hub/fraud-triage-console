@@ -1,0 +1,22 @@
+# "Ask the queue" config for the vendored askdata package.
+database: ../data/fraud.duckdb
+allowed_tables: [main.alerts, main.transactions]
+max_rows: 200
+timeout_s: 5
+rules: rules.yaml
+questions: questions.yaml
+redteam: redteam.yaml
+column_notes:
+  main.alerts.alert_rank: 1 = highest fraud score in the test week
+  main.alerts.score: model fraud probability, 0 to 1
+  main.alerts.day: day number 1-30 (the queue covers days 24-30)
+  main.alerts.hour: hour of day 0-23
+  main.alerts.confirmed_fraud: true if the transaction was actually fraud (label from the synthetic data)
+  main.alerts.reason_code_1: feature name behind the top reason
+  main.alerts.status: analyst status, starts as open
+  main.transactions.step: hour number 1-720 (day = (step - 1) // 24 + 1)
+  main.transactions.isFraud: 1 if fraud
+  main.transactions.isFlaggedFraud: 1 if the old PaySim rule (TRANSFER over 200000) flagged it
+claude_instructions: >
+  The alerts table is the analyst's queue for days 24-30, one row per flagged
+  transaction, highest score first. The transactions table has all 30 days.

@@ -1,0 +1,39 @@
+# Held-out paraphrases. Written after rules.yaml was frozen and NOT used to
+# tune it. This is the more honest number for the offline translator.
+items:
+  - id: h01
+    question: Count the alerts in the queue for CASH_OUT
+    sql: SELECT COUNT(*) FROM alerts WHERE type = 'CASH_OUT'
+  - id: h02
+    question: List the 3 highest-risk alerts
+    sql: SELECT alert_rank, txn_id, type, amount, score FROM alerts ORDER BY alert_rank LIMIT 3
+  - id: h03
+    question: Which flagged payments involved the most money? top 5
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts WHERE type = 'PAYMENT'
+      ORDER BY amount DESC LIMIT 5
+  - id: h04
+    question: Sum of flagged amounts for transfers
+    sql: SELECT SUM(amount) FROM alerts WHERE type = 'TRANSFER'
+  - id: h05
+    question: Daily alert counts please
+    sql: SELECT day, COUNT(*) FROM alerts GROUP BY day ORDER BY day
+  - id: h06
+    question: Of the top 50 alerts, what fraction was actually fraud?
+    sql: SELECT AVG(CASE WHEN confirmed_fraud THEN 1.0 ELSE 0 END) FROM alerts WHERE alert_rank <= 50
+  - id: h07
+    question: Which mule accounts show up again and again?
+    sql: >
+      SELECT name_dest, COUNT(*) AS c, SUM(amount) AS s FROM alerts WHERE type = 'TRANSFER'
+      GROUP BY name_dest ORDER BY c DESC, s DESC, name_dest LIMIT 10
+  - id: h08
+    question: Why are transactions usually getting flagged?
+    sql: SELECT reason_code_1, COUNT(*) FROM alerts GROUP BY 1 ORDER BY 2 DESC
+  - id: h09
+    question: Give me everything account C500000203 did
+    sql: >
+      SELECT txn_id, step, type, amount, nameOrig, nameDest, isFraud FROM transactions
+      WHERE nameOrig = 'C500000203' OR nameDest = 'C500000203' ORDER BY step, txn_id
+  - id: h10
+    question: How many alerts were legit customers, not fraud?
+    sql: SELECT COUNT(*) FROM alerts WHERE NOT confirmed_fraud

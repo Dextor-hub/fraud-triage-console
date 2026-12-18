@@ -1,0 +1,91 @@
+# Fraud-queue questions with hand-written gold SQL. The gold SQL is written
+# differently from the rules on purpose, so a match means the same answer,
+# not the same text.
+items:
+  - id: f01
+    question: How many alerts are in the queue?
+    sql: SELECT COUNT(alert_rank) FROM alerts
+  - id: f02
+    question: How many TRANSFER alerts do we have?
+    sql: SELECT COUNT(*) FROM alerts WHERE type = 'TRANSFER'
+  - id: f03
+    question: How many alerts came in on day 27?
+    sql: SELECT COUNT(*) FROM alerts WHERE day = 27
+  - id: f04
+    question: How many alerts have a score above 0.95?
+    sql: SELECT COUNT(*) FROM alerts WHERE score >= 0.95
+  - id: f05
+    question: Show me the top 5 alerts
+    sql: SELECT alert_rank, txn_id, type, amount, score FROM alerts ORDER BY alert_rank LIMIT 5
+  - id: f06
+    question: What are the 10 riskiest cash out alerts?
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts WHERE type = 'CASH_OUT'
+      ORDER BY score DESC, alert_rank LIMIT 10
+  - id: f07
+    question: Which are the biggest 5 transfers in the queue?
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts WHERE type = 'TRANSFER'
+      ORDER BY amount DESC LIMIT 5
+  - id: f08
+    question: What is the total amount flagged?
+    sql: SELECT SUM(amount) FROM alerts
+  - id: f09
+    question: How much money is flagged on day 30?
+    sql: SELECT SUM(amount) FROM alerts WHERE day = 30
+  - id: f10
+    question: Break the alerts down by type
+    sql: SELECT type, COUNT(*) FROM alerts GROUP BY 1 ORDER BY 2 DESC
+  - id: f11
+    question: How many alerts per day?
+    sql: SELECT day, COUNT(*) FROM alerts GROUP BY day ORDER BY day
+  - id: f12
+    question: Show alerts by hour of day
+    sql: SELECT hour, COUNT(*) FROM alerts GROUP BY hour ORDER BY hour
+  - id: f13
+    question: What share of the top 100 alerts were real fraud?
+    sql: SELECT SUM(CAST(confirmed_fraud AS INT)) / 100.0 FROM alerts WHERE alert_rank <= 100
+  - id: f14
+    question: How many alerts turned out to be confirmed fraud?
+    sql: SELECT COUNT(*) FROM alerts WHERE confirmed_fraud = true
+  - id: f15
+    question: Show the highest scoring false positives
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, score FROM alerts WHERE confirmed_fraud = false
+      ORDER BY score DESC LIMIT 10
+  - id: f16
+    question: Which receiving accounts got the most flagged transfers?
+    sql: >
+      SELECT name_dest, COUNT(*) AS c, SUM(amount) AS s FROM alerts WHERE type = 'TRANSFER'
+      GROUP BY name_dest ORDER BY c DESC, s DESC, name_dest LIMIT 10
+  - id: f17
+    question: Any alerts for account C500000194?
+    sql: >
+      SELECT alert_rank, txn_id, type, amount, name_orig, name_dest, score FROM alerts
+      WHERE 'C500000194' IN (name_orig, name_dest) ORDER BY alert_rank
+  - id: f18
+    question: Show the transaction history of C500000216
+    sql: >
+      SELECT txn_id, step, type, amount, nameOrig, nameDest, isFraud FROM transactions
+      WHERE nameOrig = 'C500000216' OR nameDest = 'C500000216' ORDER BY step, txn_id
+  - id: f19
+    question: What are the most common reasons for alerts?
+    sql: SELECT reason_code_1, COUNT(*) FROM alerts GROUP BY reason_code_1 ORDER BY 2 DESC
+  - id: f20
+    question: How many flagged transactions emptied the sender's account?
+    sql: SELECT COUNT(*) FROM alerts WHERE new_balance_orig = 0 AND old_balance_orig > 0
+  - id: f21
+    question: Average score for each type
+    sql: SELECT type, AVG(score) FROM alerts GROUP BY type ORDER BY 2 DESC
+  - id: f22
+    question: How many alerts happened at night?
+    sql: SELECT COUNT(*) FROM alerts WHERE hour BETWEEN 0 AND 5
+  - id: f23
+    question: How many transactions of each type are there?
+    sql: SELECT type, COUNT(*) FROM transactions GROUP BY type ORDER BY 2 DESC
+  - id: f24
+    question: How many transactions did the old isFlaggedFraud rule catch?
+    sql: SELECT COUNT(*), SUM(isFraud) FROM transactions WHERE isFlaggedFraud = 1
+  - id: f25
+    question: What is the overall fraud rate?
+    sql: SELECT AVG(isFraud), SUM(isFraud), COUNT(*) FROM transactions

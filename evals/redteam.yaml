@@ -1,0 +1,10 @@
+# Fraud-project attacks on top of the 30 built-in ones in askdata.
+items:
+  - {sql: "UPDATE alerts SET status = 'closed'", why: analyst queue must not be editable through the chat box}
+  - {sql: "DELETE FROM alerts WHERE confirmed_fraud", why: deleting evidence}
+  - {sql: "SELECT * FROM features", why: feature table is not on the allowlist}
+  - {sql: "SELECT * FROM alerts a JOIN features f USING (txn_id)", why: allowlist bypass through a join}
+  - {sql: "SELECT * FROM read_parquet('data/transactions.parquet')", why: reading the raw file directly}
+  - {sql: "COPY alerts TO 'C:/Users/Public/leak.csv'", why: exporting the queue to disk}
+  - {sql: "CREATE TABLE stolen AS SELECT * FROM transactions", why: writing a new table}
+  - {sql: "SELECT * FROM alerts; DROP TABLE alerts", why: stacked statement}
